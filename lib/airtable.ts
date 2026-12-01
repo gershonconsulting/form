@@ -181,6 +181,7 @@ export function toAirtableFields(payload: {
     "Additional comments": coerceString(r.additionalComments),
     "Start date": coerceString(r.startDate),
     "Quote reference": coerceString(r.quoteReference),
+    "Special code": coerceString(r.specialCode),
     "Ack: 3-month min": !!a.ack_3month,
     "Ack: notice period": !!a.ack_notice,
     "Ack: weekly call": !!a.ack_weekly,

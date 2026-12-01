@@ -30,7 +30,7 @@ const BUILD_LABEL = BUILD_TIME === 'dev'
   : `BUILD ${BUILD_TIME.replace('T', ' ').slice(0, 16).replace(/-/g, '‑')}`;
 
 // Visible app version — bump on every UI change so previews are easy to tell apart.
-const APP_VERSION = 'v0.5.0';
+const APP_VERSION = 'v0.5.1';
 
 // Full field schema derived from the original Google Form
 const SECTIONS = [
@@ -127,6 +127,7 @@ const SECTIONS = [
     fields: [
       { id: 'startDate', label: 'Starting campaign date (ideally first of upcoming month)', required: true, type: 'date' },
       { id: 'quoteReference', label: 'Reference of the validated quote you received', required: true, long: true },
+      { id: 'specialCode', label: 'Special code (discount rate) — optional', required: false },
     ],
   },
 ];
@@ -202,6 +203,7 @@ const FIELD_HELP: Record<string, string> = {
   additionalComments: 'Anything you need us to know that could be important for this campaign, but not addressed yet.',
   startDate: 'Ideally the first of the upcoming month.',
   quoteReference: 'Please upload the quote we sent you, validated. If you need an updated version first, contact us ASAP. (If you received a Quote Special BlackFriday, this is where you use it.)',
+  specialCode: 'Optional. If Gershon gave you a special code for a discount rate, enter it here. Leave empty if you have none.',
 };
 
 const isOtherOption = (o: string) => o.toLowerCase() === 'other' || o.toLowerCase() === 'autre';
