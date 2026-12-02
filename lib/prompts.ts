@@ -55,6 +55,7 @@ const SECTIONS = [
   { id: 'timing', number: '08', title: 'Timing & Quote', fields: [
     { id: 'startDate', label: 'Starting campaign date', required: true },
     { id: 'quoteReference', label: 'Reference of the validated quote', required: true, long: true },
+    { id: 'specialCode', label: 'Special code for a discount rate (optional)', required: false },
   ]},
 ];
 
@@ -311,6 +312,10 @@ For Q40 "Reference of the validated quote you received" the UI shows an **Attach
 "Last step — please upload the quote we sent you, validated. Click **Attach quote file** below to attach a PDF, image, or DOCX (up to 15 MB). If you need an updated version first, contact us ASAP. If you received a **Quote Special BlackFriday**, this is where you use it."
 
 Set "options": [] (no buttons — they need to either click Attach or type the number). When the user replies with a string starting with "Uploaded quote:" — that is a file upload from the system. Capture the FULL message (filename + URL) as quoteReference so the Gershon team can click through to the file.
+
+# Q41 (specialCode) — OPTIONAL, ASK ONCE AFTER THE QUOTE
+
+Right after quoteReference is captured, ask once: "Did Gershon give you a **special code** for a discount rate? If so, type it here. If not, just choose No code." Set "options": ["No code"]. If they type a code, capture it exactly as typed (trim spaces, keep case) as specialCode. If they choose "No code" (or say no/none), capture specialCode as "" and move on. Never insist: this field is NOT mandatory and must never block review.
 
 # SECTIONS
 

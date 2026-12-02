@@ -230,6 +230,7 @@ export async function sendOnboardingTask(args: IntakeArgs): Promise<void> {
     <tr><td style="padding:4px 16px 4px 0;color:#6E6E73">Form received</td><td>${esc(prettyDate(args.receivedOn))}</td></tr>
     <tr><td style="padding:4px 16px 4px 0;color:#6E6E73">Campaign start</td><td><strong style="color:#FE1B04">${esc(start)}</strong></td></tr>
     <tr><td style="padding:4px 16px 4px 0;color:#6E6E73">Quote</td><td>${esc(r.quoteReference)}</td></tr>
+    ${r.specialCode ? `<tr><td style="padding:4px 16px 4px 0;color:#6E6E73">Special code</td><td><strong>${esc(r.specialCode)}</strong></td></tr>` : ""}
   </table>
   <p style="font-size:15px;line-height:1.6;margin:0 0 14px">The full signed form is attached as a PDF${args.savedToAirtable ? " and saved in Airtable (Gershon Onboarding › Submissions)" : ""}.</p>
   <p style="font-size:15px;line-height:1.6;margin:0">Thank you,<br>Olivier</p>`);
@@ -246,6 +247,7 @@ export async function sendOnboardingTask(args: IntakeArgs): Promise<void> {
     `Form received: ${prettyDate(args.receivedOn)}`,
     `Campaign start: ${start}`,
     `Quote: ${r.quoteReference || ""}`,
+    ...(r.specialCode ? [`Special code: ${r.specialCode}`] : []),
     ``,
     `The full signed form is attached as a PDF.`,
     ``,

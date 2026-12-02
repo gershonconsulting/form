@@ -40,7 +40,7 @@ const SECTIONS: { title: string; fields: [string, string][] }[] = [
     ['competitors', 'Top 5 competitors'],
   ]},
   { title: '07 - Comments', fields: [['additionalComments', 'Additional comments']] },
-  { title: '08 - Timing & Quote', fields: [['startDate', 'Campaign start date'], ['quoteReference', 'Validated quote']] },
+  { title: '08 - Timing & Quote', fields: [['startDate', 'Campaign start date'], ['quoteReference', 'Validated quote'], ['specialCode', 'Special code (discount)']] },
 ];
 
 export const ACK_LABELS: [string, string][] = [
