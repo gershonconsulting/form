@@ -1,6 +1,11 @@
 form.gershoncrm.com — HANDOFF (updated 2026-11-18, v0.4.8; live as welcome.gershon.ai, formerly form.gershoncrm.com)
 ==========================================
 
+2026-12-02 v0.5.1 SPECIAL CODE (PR #23, merged 6a7c9e7, approved by Olivier in live chat)
+✅ Optional "Special code" (discount rate) field, Section 08; Airtable column "Special code" exists; npm run build passes.
+✅ Live: welcome.gershon.ai and form.gershoncrm.com show v0.5.1.
+❌ Real end-to-end submit with a code not tested (would create an Airtable row + notification email) — test on next real/test intake.
+
 WHAT IT IS
 "Onboarding AI Form": a client types their website (+ optional LinkedIn) -> /api/research (Anthropic Messages API + web
 search) pre-fills the intake -> client reviews every field, uploads the validated quote, signs -> /api/submit stores the
