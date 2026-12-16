@@ -3,7 +3,7 @@
 //  1. Client welcome  -> the client's email, PDF of the signed intake attached:
 //     form received, official received date, campaign start date (Section 08).
 //  2. Report copy     -> report@gershonconsulting.com (PDF attached, all answers).
-//  3. Onboarding task -> Aina (ainarama@gershonconsulting.com): create the
+//  3. Onboarding task -> Aina (aina.rama@gershonconsulting.com): create the
 //     onboarding process for this client (PDF attached).
 //
 // Sender: gershon.ai is the only domain verified in Resend, so the sender is
@@ -15,7 +15,7 @@
 import { ACK_LABELS, displayValue } from "./pdf";
 
 export const INTAKE_REPORT_TO = "report@gershonconsulting.com";
-export const ONBOARDING_OWNER_TO = "ainarama@gershonconsulting.com";
+export const ONBOARDING_OWNER_TO = "aina.rama@gershonconsulting.com";
 export const REPLY_TO = "olivier@gershonconsulting.com";
 const DEFAULT_FROM = "Gershon Consulting <welcome@gershon.ai>";
 
