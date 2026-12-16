@@ -9,7 +9,6 @@ import {
   isTestCompany,
   sendClientWelcome,
   sendIntakeNotification,
-  sendOnboardingTask,
 } from "@/lib/email";
 import { generateOnboardingPDF, toBase64 } from "@/lib/pdf";
 
@@ -18,7 +17,7 @@ export const runtime = "edge";
 // Signed submission handler.
 //  1. Save the row in Airtable (Gershon Onboarding › Submissions) + quote file.
 //  2. Build the signed-intake PDF.
-//  3. Email: client welcome (PDF), report@ copy (PDF), Aina's onboarding task (PDF).
+//  3. Email: client welcome (PDF), report@ copy (PDF).
 // A submission is never lost: if Airtable fails, the report@ email carries the
 // full answers and is flagged "NOT SAVED IN AIRTABLE". The request only fails
 // when neither Airtable nor the report@ email worked.
@@ -131,18 +130,16 @@ export async function POST(req: NextRequest) {
     airtableError,
     test: isTestCompany(responses.companyName),
   };
-  const emailed = { report: false, client: false, onboarding: false };
+  const emailed = { report: false, client: false };
   const emailErrors: string[] = [];
   if (hasEmailKey()) {
-    const [rep, cli, onb] = await Promise.allSettled([
+    const [rep, cli] = await Promise.allSettled([
       sendIntakeNotification(args),
       sendClientWelcome(args),
-      sendOnboardingTask(args),
     ]);
     emailed.report = rep.status === "fulfilled";
     emailed.client = cli.status === "fulfilled" && cli.value === true;
-    emailed.onboarding = onb.status === "fulfilled";
-    for (const r of [rep, cli, onb]) {
+    for (const r of [rep, cli]) {
       if (r.status === "rejected") emailErrors.push(String(r.reason?.message || r.reason));
     }
     if (emailErrors.length) console.error("Email errors:", emailErrors);
