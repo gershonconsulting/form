@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState, useEffect, useRef } from 'react';
+import { FormError, postForm } from '@/lib/form-client';
 import { Check, CircleDot, Circle, Send, Sparkles, ArrowRight, Download, AlertCircle, Pencil, Lock, Paperclip, FileText, ArrowLeft } from 'lucide-react';
 
 // ============================================================================
@@ -30,7 +31,7 @@ const BUILD_LABEL = BUILD_TIME === 'dev'
   : `BUILD ${BUILD_TIME.replace('T', ' ').slice(0, 16).replace(/-/g, '‑')}`;
 
 // Visible app version — bump on every UI change so previews are easy to tell apart.
-const APP_VERSION = 'v0.5.2';
+const APP_VERSION = 'v0.5.3';
 
 // Full field schema derived from the original Google Form
 const SECTIONS = [
@@ -446,6 +447,9 @@ export default function GershonOnboarding() {
       setSessionId(newId);
     }
   }, [sessionId]);
+  const hiddenRef = useRef<HTMLInputElement | null>(null);
+  const openedAt = useRef(0);
+  useEffect(() => { openedAt.current = Date.now(); }, []);
   const messagesEndRef = useRef(null);
   const inputRef = useRef(null);
 
@@ -497,14 +501,10 @@ export default function GershonOnboarding() {
     try {
       setResearchStatus(`Visiting ${new URL(url.startsWith('http') ? url : 'https://' + url).hostname}…`);
 
-      const res = await fetch('/api/research', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ url, linkedInUrl: linkedInUrl || undefined }),
-      });
+      const pending = postForm('/api/research', { url, linkedInUrl: linkedInUrl || undefined });
 
       setResearchStatus(linkedInUrl ? 'Reading your LinkedIn profile…' : 'Analyzing company website and positioning…');
-      const parsed = await res.json();
+      const parsed = await pending;
 
       setResearchStatus('Pre-filling your intake form…');
 
@@ -536,7 +536,7 @@ export default function GershonOnboarding() {
       setPhase('review');
     } catch (e) {
       console.error(e);
-      setError("We couldn't complete the research. You can still fill out the form manually.");
+      setError(`${e instanceof FormError ? e.message : "We couldn't complete the research."} You can still fill out the form manually.`);
       // Even on research failure, drop the user into the review screen with a blank form.
       if (url) setResponses(prev => ({ ...prev, website: url }));
       if (linkedInUrl) setResponses(prev => ({ ...prev, personalLinkedIn: linkedInUrl }));
@@ -549,17 +549,12 @@ export default function GershonOnboarding() {
     setIsLoading(true);
     setError(null);
     try {
-      const res = await fetch('/api/chat', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          history,
-          captured: captured || responses,
-          sectionsDone: sectionsDoneArg || sectionsDone,
-          researchSource: researchArg || researchSource,
-        }),
+      const parsed = await postForm('/api/chat', {
+        history,
+        captured: captured || responses,
+        sectionsDone: sectionsDoneArg || sectionsDone,
+        researchSource: researchArg || researchSource,
       });
-      const parsed = await res.json();
 
       if (parsed.capture && Object.keys(parsed.capture).length > 0) {
         setResponses(prev => ({ ...prev, ...parsed.capture }));
@@ -572,7 +567,7 @@ export default function GershonOnboarding() {
       if (parsed.readyForReview) setTimeout(() => setPhase('review'), 1200);
     } catch (e) {
       console.error(e);
-      setError('We hit a connection issue. Please try again.');
+      setError(e instanceof FormError ? e.message : 'We hit a connection issue. Please try again.');
     } finally {
       setIsLoading(false);
     }
@@ -582,17 +577,12 @@ export default function GershonOnboarding() {
     setIsLoading(true);
     setError(null);
     try {
-      const res = await fetch('/api/chat', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          history,
-          captured: responses,
-          sectionsDone,
-          researchSource,
-        }),
+      const data = await postForm('/api/chat', {
+        history,
+        captured: responses,
+        sectionsDone,
+        researchSource,
       });
-      const data = await res.json();
       const text = (data.content || []).filter((b: any) => b.type === 'text').map((b: any) => b.text).join('\n');
       const cleaned = text.replace(/```json|```/g, '').trim();
       let parsed: any;
@@ -617,7 +607,7 @@ export default function GershonOnboarding() {
       }
     } catch (e) {
       console.error(e);
-      setError('We hit a connection issue. Please try again.');
+      setError(e instanceof FormError ? e.message : 'We hit a connection issue. Please try again.');
     } finally {
       setIsLoading(false);
     }
@@ -729,29 +719,24 @@ export default function GershonOnboarding() {
     setError(null);
     setSubmitting(true);
     try {
-      const res = await fetch('/api/submit', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          sessionId,
-          responses: { ...responses, targetLocations: 'United States' },
-          acknowledgments,
-          termsAccepted,
-          signature: { name: signatureName, date: signatureDate },
-          conversationTranscript: messages,
-          quoteFile: pendingQuoteFile
-            ? {
-                base64: pendingQuoteFile.base64,
-                filename: pendingQuoteFile.filename,
-                contentType: pendingQuoteFile.contentType,
-              }
-            : undefined,
-        }),
-      });
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok) {
-        throw new Error((data as any).error || 'Submission failed. Please try again.');
-      }
+      // tokenOptional: a signed form is always sent, even if the token route is unreachable.
+      const data = await postForm('/api/submit', {
+        sessionId,
+        responses: { ...responses, targetLocations: 'United States' },
+        acknowledgments,
+        termsAccepted,
+        signature: { name: signatureName, date: signatureDate },
+        conversationTranscript: messages,
+        quoteFile: pendingQuoteFile
+          ? {
+              base64: pendingQuoteFile.base64,
+              filename: pendingQuoteFile.filename,
+              contentType: pendingQuoteFile.contentType,
+            }
+          : undefined,
+        companyFax: hiddenRef.current?.value || undefined,
+        elapsedMs: Date.now() - openedAt.current,
+      }, { tokenOptional: true });
       setSubmitResult(data);
       setPhase('signed');
       if (typeof window !== 'undefined') window.scrollTo({ top: 0 });
@@ -996,6 +981,11 @@ export default function GershonOnboarding() {
           </div>
         </div>
       </header>
+
+      {/* Hidden from people and screen readers; only bots fill it in (checked by /api/submit). */}
+      <div aria-hidden="true" style={{ position: 'absolute', left: -9999, width: 1, height: 1, overflow: 'hidden' }}>
+        <input ref={hiddenRef} type="text" name="gc_leave_blank" tabIndex={-1} autoComplete="off" data-1p-ignore data-lpignore="true" />
+      </div>
 
       {/* ============ PHASE: URL INTAKE ============ */}
       {phase === 'url_intake' && (

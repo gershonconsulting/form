@@ -4,24 +4,26 @@ import {
   extractJsonObject,
   extractText,
 } from "@/lib/anthropic";
+import { fail, guard, linkedInUrl as toLinkedInUrl, publicUrl, readJson } from "@/lib/guard";
 
 // REQUIRED on Cloudflare Pages — without this the build fails with a runtime mismatch.
 export const runtime = "edge";
 
 export async function POST(req: NextRequest) {
-  let body: any;
-  try {
-    body = await req.json();
-  } catch {
-    return NextResponse.json({ error: "invalid JSON body" }, { status: 400 });
-  }
+  const refused = await guard(req, "research", {
+    ip: [{ max: 6, seconds: 3600 }, { max: 15, seconds: 86400 }],
+    token: [{ max: 6, seconds: 7200 }],
+    overall: [{ max: 60, seconds: 3600 }],
+  });
+  if (refused) return refused;
+  const { body, error } = await readJson(req, 4_000);
+  if (error) return error;
 
-  const url = body?.url;
-  const linkedInUrl = body?.linkedInUrl; // optional
-
-  if (!url || typeof url !== "string") {
-    return NextResponse.json({ error: "url required" }, { status: 400 });
-  }
+  // Normalised addresses only: both go into the prompt.
+  const url = publicUrl(body.url);
+  if (!url) return fail(400, "invalid", "Please enter a valid public website address.");
+  const linkedInUrl = body.linkedInUrl ? toLinkedInUrl(body.linkedInUrl) : null; // optional
+  if (body.linkedInUrl && !linkedInUrl) return fail(400, "invalid", "Please use a linkedin.com profile address, or leave it blank.");
 
   // ONE research pass that hits BOTH the company website and the person's
   // LinkedIn profile (when supplied), and returns a JSON capture across every
@@ -117,7 +119,7 @@ Return ONLY the JSON object. No markdown, no preamble.`;
     const response = await callAnthropic(
       {
         max_tokens: 6000,
-        tools: [{ type: "web_search_20250305", name: "web_search" }],
+        tools: [{ type: "web_search_20250305", name: "web_search", max_uses: 10 }],
         messages: [{ role: "user", content: prompt }],
       },
       apiKey,

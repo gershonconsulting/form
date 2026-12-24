@@ -11,6 +11,7 @@
 //
 // Env: RESEND_API_KEY (Cloudflare Pages -> gershon-form -> Settings -> Variables).
 
+import { cleanLabel } from "./guard";
 import { ACK_LABELS, displayValue } from "./pdf";
 
 export const INTAKE_REPORT_TO = "report@gershonconsulting.com";
@@ -108,10 +109,11 @@ const shell = (inner: string) => `<!doctype html><html><body style="margin:0;bac
 export async function sendClientWelcome(args: IntakeArgs): Promise<boolean> {
   const to = String(args.responses.email || "").trim();
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(to)) return false;
-  const first = args.responses.firstName || args.signature.name.split(" ")[0] || "";
-  const company = args.responses.companyName || "your company";
+  // This goes to an address typed in a public form: no links or free text in our wording.
+  const first = cleanLabel(args.responses.firstName || String(args.signature.name).split(" ")[0], "", 40);
+  const company = cleanLabel(args.responses.companyName, "your company");
   const received = prettyDate(args.receivedOn);
-  const start = prettyDate(args.responses.startDate);
+  const start = cleanLabel(prettyDate(args.responses.startDate), "to be confirmed", 40);
 
   const html = shell(`
   <h2 style="margin:0 0 16px;font-size:24px;font-weight:800;letter-spacing:-.02em">Welcome to Gershon Consulting${first ? `, ${esc(first)}` : ""}.</h2>
