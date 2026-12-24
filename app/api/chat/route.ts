@@ -5,24 +5,48 @@ import {
   extractText,
 } from "@/lib/anthropic";
 import { buildSystemPrompt } from "@/lib/prompts";
+import { fail, guard, readJson } from "@/lib/guard";
 
 export const runtime = "edge";
 
-export async function POST(req: NextRequest) {
-  let payload: any;
-  try {
-    payload = await req.json();
-  } catch {
-    return NextResponse.json({ error: "invalid JSON body" }, { status: 400 });
-  }
+// A complete intake is about 40 questions; these caps leave plenty of room for it.
+const MAX_MESSAGES = 300;
+const KEEP_MESSAGES = 100; // older turns are dropped: their answers are in `captured`
+const MAX_MESSAGE_CHARS = 10_000;
+const MAX_HISTORY_CHARS = 200_000;
+const size = (v: unknown) => (v == null ? 0 : JSON.stringify(v).length);
 
-  const { history, captured, sectionsDone, researchSource } = payload || {};
+export async function POST(req: NextRequest) {
+  const refused = await guard(req, "chat", {
+    ip: [{ max: 60, seconds: 600 }, { max: 300, seconds: 86400 }],
+    token: [{ max: 120, seconds: 7200 }],
+    overall: [{ max: 600, seconds: 3600 }],
+  });
+  if (refused) return refused;
+  const { body: payload, error } = await readJson(req, 1_500_000);
+  if (error) return error;
+
+  const { history, captured, sectionsDone, researchSource } = payload;
 
   if (!Array.isArray(history)) {
     return NextResponse.json(
       { error: "history must be an array" },
       { status: 400 },
     );
+  }
+  if (!history.every((m: any) => (m?.role === "user" || m?.role === "assistant") && typeof m.content === "string" && m.content)) {
+    return fail(400, "invalid", "invalid message in history");
+  }
+  const messages = history.slice(-KEEP_MESSAGES).map((m: any) => ({ role: m.role, content: m.content }));
+  if (
+    history.length > MAX_MESSAGES ||
+    messages.some((m) => m.content.length > MAX_MESSAGE_CHARS) ||
+    size(messages) > MAX_HISTORY_CHARS ||
+    size(captured) > 60_000 ||
+    size(sectionsDone) > 2_000 ||
+    size(researchSource) > 10_000
+  ) {
+    return fail(413, "too_large", "That message is too long. Please shorten it, or continue in the review form.");
   }
 
   try {
@@ -42,11 +66,11 @@ export async function POST(req: NextRequest) {
           sectionsDone || [],
           researchSource || "",
         ),
-        tools: [{ type: "web_search_20250305", name: "web_search" }],
+        tools: [{ type: "web_search_20250305", name: "web_search", max_uses: 3 }],
         messages:
-          history.length === 0
+          messages.length === 0
             ? [{ role: "user", content: "Please begin the onboarding." }]
-            : history,
+            : messages,
       },
       apiKey,
     );

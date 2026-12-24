@@ -10,9 +10,23 @@ import {
   sendClientWelcome,
   sendIntakeNotification,
 } from "@/lib/email";
+import {
+  checkToken,
+  clientIp,
+  CONTACT,
+  fail,
+  isEmail,
+  isSameOrigin,
+  limited,
+  readJson,
+  tooMany,
+} from "@/lib/guard";
 import { generateOnboardingPDF, toBase64 } from "@/lib/pdf";
 
 export const runtime = "edge";
+
+const MAX_BODY = 23_000_000; // a 15 MB quote file is about 20 MB once encoded
+const MAX_ANSWER_CHARS = 20_000;
 
 // Signed submission handler.
 //  1. Save the row in Airtable (Gershon Onboarding › Submissions) + quote file.
@@ -21,13 +35,17 @@ export const runtime = "edge";
 // A submission is never lost: if Airtable fails, the report@ email carries the
 // full answers and is flagged "NOT SAVED IN AIRTABLE". The request only fails
 // when neither Airtable nor the report@ email worked.
+//
+// Abuse rules (lib/guard.ts): a call without a valid form token (a page opened before
+// this check existed, or the token route being down) is still recorded, under a tighter
+// limit, but never emails the address typed in the form.
 export async function POST(req: NextRequest) {
-  let payload: any;
-  try {
-    payload = await req.json();
-  } catch {
-    return NextResponse.json({ error: "invalid JSON body" }, { status: 400 });
-  }
+  if (!isSameOrigin(req)) return fail(403, "origin", "Please use the form at welcome.gershon.ai.");
+  const trusted = !!(await checkToken(req.headers.get("x-form-token")));
+  const wait = await limited(trusted ? "submit" : "submit-no-token", `ip:${clientIp(req)}`, [{ max: trusted ? 10 : 3, seconds: 3600 }]);
+  if (wait) return tooMany(wait);
+  const { body: payload, error: badBody } = await readJson(req, MAX_BODY);
+  if (badBody) return badBody;
 
   const {
     responses,
@@ -37,7 +55,13 @@ export async function POST(req: NextRequest) {
     conversationTranscript,
     sessionId,
     quoteFile, // optional: { base64, filename, contentType }
-  } = payload || {};
+    companyFax, // hidden field: people never see it, bots fill it in
+    elapsedMs, // time since the page was opened
+  } = payload;
+
+  if (companyFax || (typeof elapsedMs === "number" && elapsedMs < 5000)) {
+    return fail(400, "check", `We could not verify this submission. Please try again in a few seconds, or email ${CONTACT}.`);
+  }
 
   if (
     !responses ||
@@ -52,6 +76,17 @@ export async function POST(req: NextRequest) {
       { error: "incomplete submission payload" },
       { status: 400 },
     );
+  }
+
+  const answers = Object.values(responses);
+  if (
+    answers.length > 150 ||
+    answers.some((v) => v != null && (typeof v === "string" ? v : JSON.stringify(v)).length > MAX_ANSWER_CHARS) ||
+    Object.keys(acknowledgments).length > 50 ||
+    String(signature.name).length > 200 ||
+    String(signature.date).length > 40
+  ) {
+    return fail(413, "too_large", `One of your answers is too long. Please shorten it, or email it to ${CONTACT}.`);
   }
 
   const ip =
@@ -133,9 +168,13 @@ export async function POST(req: NextRequest) {
   const emailed = { report: false, client: false };
   const emailErrors: string[] = [];
   if (hasEmailKey()) {
+    const to = String(responses.email || "").trim().toLowerCase();
+    const mayEmailClient =
+      trusted && isEmail(to) && !(await limited("submit", `to:${to}`, [{ max: 3, seconds: 86400 }]));
+    if (!mayEmailClient) console.warn("Client welcome email skipped (no form token, bad address or daily limit).");
     const [rep, cli] = await Promise.allSettled([
       sendIntakeNotification(args),
-      sendClientWelcome(args),
+      mayEmailClient ? sendClientWelcome(args) : Promise.resolve(false),
     ]);
     emailed.report = rep.status === "fulfilled";
     emailed.client = cli.status === "fulfilled" && cli.value === true;
@@ -153,7 +192,6 @@ export async function POST(req: NextRequest) {
       {
         error:
           "We could not record your submission. Please try again in a minute, or email olivier@gershonconsulting.com.",
-        detail: { airtableError, emailErrors },
       },
       { status: 500 },
     );

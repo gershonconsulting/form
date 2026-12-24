@@ -1,6 +1,12 @@
 form.gershoncrm.com — HANDOFF (updated 2026-11-18, v0.4.8; live as welcome.gershon.ai, formerly form.gershoncrm.com)
 ==========================================
 
+2026-12-24 v0.5.3 SECURITY (branch security/rate-limits)
+✅ Limits, token and input rules live in lib/guard.ts; numbers are at the top of each route. Browser side: lib/form-client.ts.
+✅ No new setting needed: the token key is derived from ANTHROPIC_API_KEY (or RESEND_API_KEY / AIRTABLE_PAT). Optional: FORM_TOKEN_SECRET.
+✅ npm test (tests/api.test.mjs, everything mocked), run by `npm run build` and by .github/workflows/test.yml.
+❌ After the deploy: one real research and one "[TEST]" submission on welcome.gershon.ai.
+
 2026-12-02 v0.5.1 SPECIAL CODE (PR #23, merged 6a7c9e7, approved by Olivier in live chat)
 ✅ Optional "Special code" (discount rate) field, Section 08; Airtable column "Special code" exists; npm run build passes.
 ✅ Live: welcome.gershon.ai and form.gershoncrm.com show v0.5.1.
